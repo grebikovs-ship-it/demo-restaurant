@@ -44,31 +44,22 @@ export function BookingModal() {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [pending, setPending] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [submitted, setSubmitted] = useState<FormState | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const timeoutRef = useRef<number | null>(null);
   const titleId = useId();
   const baseId = useId();
 
   const dismiss = useCallback(() => {
-    if (timeoutRef.current) {
-      window.clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
     setForm(emptyForm);
     setErrors({});
     setPending(false);
+    setSubmitError("");
     setSubmitted(null);
     closeBooking();
   }, [closeBooking]);
-
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (!bookingOpen) return;
@@ -117,9 +108,10 @@ export function BookingModal() {
   const update = (key: keyof FormState, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+    setSubmitError("");
   };
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors: Partial<Record<keyof FormState, string>> = {};
     if (!form.name.trim()) nextErrors.name = t.booking.required;
@@ -132,11 +124,33 @@ export function BookingModal() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const payload = {
+      name: form.name.trim(),
+      phone: form.phone.trim(),
+      date: form.date,
+      time: form.time,
+      guests: form.guests,
+      comment: form.comment.trim(),
+    };
+
     setPending(true);
-    timeoutRef.current = window.setTimeout(() => {
+    setSubmitError("");
+    try {
+      const response = await fetch("/api/booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        setSubmitError(t.booking.sendError);
+        return;
+      }
+      setSubmitted(payload);
+    } catch {
+      setSubmitError(t.booking.sendError);
+    } finally {
       setPending(false);
-      setSubmitted({ ...form, name: form.name.trim(), comment: form.comment.trim() });
-    }, 550);
+    }
   };
 
   const fieldClass = (key: keyof FormState) =>
@@ -288,6 +302,11 @@ export function BookingModal() {
                 className={fieldClass("comment")}
               />
             </Field>
+            {submitError && (
+              <p role="alert" className="text-sm leading-relaxed text-[#e0a090]">
+                {submitError}
+              </p>
+            )}
             <button type="submit" className={`${primaryButton} w-full`} disabled={pending}>
               {pending ? t.booking.sending : t.booking.submit}
             </button>

@@ -373,6 +373,7 @@ type Copy = {
     required: string;
     phoneInvalid: string;
     nameInvalid: string;
+    sendError: string;
   };
 };
 
@@ -518,6 +519,7 @@ export const copy = {
       required: "Aizpildiet šo lauku.",
       phoneInvalid: "Ievadiet tālruni — vismaz 6 ciparus.",
       nameInvalid: "Ievadiet vārdu.",
+      sendError: "Neizdevās nosūtīt pieteikumu. Mēģiniet vēlreiz vai piezvaniet mums.",
     },
   },
   ru: {
@@ -661,6 +663,7 @@ export const copy = {
       required: "Заполните это поле.",
       phoneInvalid: "Введите телефон — не меньше 6 цифр.",
       nameInvalid: "Введите имя.",
+      sendError: "Не удалось отправить заявку. Попробуйте ещё раз или позвоните нам.",
     },
   },
   en: {
@@ -804,6 +807,7 @@ export const copy = {
       required: "Fill in this field.",
       phoneInvalid: "Enter a phone number with at least 6 digits.",
       nameInvalid: "Enter your name.",
+      sendError: "The request could not be sent. Try again or call us.",
     },
   },
 } satisfies Record<Locale, Copy>;
