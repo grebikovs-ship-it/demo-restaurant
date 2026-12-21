@@ -75,6 +75,50 @@ function buildMessage(booking: BookingPayload) {
   ].join("\n");
 }
 
+async function sendTelegram(booking: BookingPayload, token: string, chatId: string) {
+  const telegramResponse = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: buildMessage(booking),
+    }),
+  });
+
+  if (!telegramResponse.ok) return false;
+
+  const result = (await telegramResponse.json()) as { ok?: boolean };
+  return Boolean(result.ok);
+}
+
+async function sendWeb3Forms(booking: BookingPayload) {
+  const accessKey = process.env.WEB3FORMS_ACCESS_KEY;
+  if (!accessKey) return;
+
+  try {
+    await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        access_key: accessKey,
+        subject: `Новая бронь — ${restaurant.name}`,
+        from_name: restaurant.name,
+        name: booking.name,
+        phone: booking.phone,
+        date: formatDate(booking.date),
+        time: booking.time,
+        guests: booking.guests,
+        comment: booking.comment || "—",
+      }),
+    });
+  } catch {
+    // Web3Forms is a secondary channel. Telegram still decides the response.
+  }
+}
+
 export async function POST(request: Request) {
   let body: unknown;
   try {
@@ -94,25 +138,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: false }, { status: 500 });
   }
 
-  try {
-    const telegramResponse = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text: buildMessage(booking),
-      }),
-    });
+  const [telegramResult] = await Promise.allSettled([
+    sendTelegram(booking, token, chatId),
+    sendWeb3Forms(booking),
+  ]);
 
-    if (!telegramResponse.ok) {
-      return Response.json({ ok: false }, { status: 502 });
-    }
-
-    const result = (await telegramResponse.json()) as { ok?: boolean };
-    if (!result.ok) {
-      return Response.json({ ok: false }, { status: 502 });
-    }
-  } catch {
+  if (telegramResult.status !== "fulfilled" || !telegramResult.value) {
     return Response.json({ ok: false }, { status: 502 });
   }
 
